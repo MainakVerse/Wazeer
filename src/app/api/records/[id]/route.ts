@@ -20,7 +20,8 @@ export async function PATCH(request: Request, context: Context) {
     const { data, projectId, error } = clean(KINDS[row.kind], body);
     if (!data) return fail(error, 400);
     if (projectId !== null && !(await query("SELECT 1 FROM projects WHERE id = $1", [projectId])).length) return fail("That project no longer exists.", 400);
-    await query("UPDATE records SET project_id = $2, data = $3 WHERE id = $1", [row.id, projectId, data]);
+    await query(// The form knows nothing of line items or the demo tag, so those are carried over.
+    "UPDATE records SET project_id = $2, data = jsonb_strip_nulls(jsonb_build_object('lines', data->'lines', 'demo', data->'demo')) || $3::jsonb WHERE id = $1", [row.id, projectId, data]);
     await audit(user, `Updated ${row.kind}: ${data.title ?? data.number ?? data.person}`);
     return Response.json({ ok: true });
   });

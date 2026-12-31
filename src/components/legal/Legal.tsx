@@ -1,24 +1,25 @@
 "use client";
 
 import {
-  Building2, CalendarDays, ChartNoAxesColumn, CircleCheck, Clock, FileText, Folder, Gavel, IndianRupee,
+  Building2, CalendarDays, ChartNoAxesColumn, CircleCheck, Clock, FilePen, FileText, Folder, Gavel, IndianRupee,
   Layers, ShieldCheck, TriangleAlert,
 } from "lucide-react";
 import { useState } from "react";
-import { Frame } from "@/components/analysis/Frame";
 import { Board, CELL, Picker, Stats, ProjectName, StatusPill, type Stat } from "@/components/board/Board";
-import { AiPanel, Card, Export, MiniTable } from "@/components/workspace/Panels";
+import { Reports } from "@/components/reports/Reports";
+import { AiPanel } from "@/components/workspace/Panels";
 import { RecordDialog, type Editing } from "@/components/workspace/RecordDialog";
 import { RecordsBoard, RowButtons } from "@/components/workspace/RecordsBoard";
 import { send, useWorkspace } from "@/components/workspace/useWorkspace";
 import { Waiting } from "@/components/workspace/Waiting";
-import { day, legal, rupees, short, statusOf, sum } from "@/lib/figures";
+import { day, legal, short, statusOf, sum } from "@/lib/figures";
 import { KINDS } from "@/lib/records";
+import { Drafting } from "./Drafting";
 
 /** The sections inside one project. */
 export const LEGAL_TABS = [
   ["Contracts", FileText], ["Compliance", ShieldCheck],
-  ["IP & Assets", Layers], ["Disputes", Gavel], ["Reports", ChartNoAxesColumn],
+  ["IP & Assets", Layers], ["Disputes", Gavel], ["Drafting", FilePen], ["Reports", ChartNoAxesColumn],
 ] as const;
 
 const BLUE = ["#0b47e8", "#e3edff"] as const;
@@ -98,34 +99,11 @@ export function Legal({ tab }: { tab?: string }) {
 
   const rows = projects.map((p) => ({ ...p, ...legal(p, data.records) }));
 
-  if (tab === "Reports") {
-    const obligations = of("compliance");
-    const regulations = [...new Set(obligations.map((o) => String(o.data.regulation)))].map((name) => {
-      const own = obligations.filter((o) => o.data.regulation === name);
-      const n = (status: string) => own.filter((o) => statusOf(o) === status).length;
-      return [name, own.length, n("Done"), n("Due Soon"), n("Overdue")] as const;
-    });
-    const nameOf = (id: number | null) => data.projects.find((p) => p.id === id)?.name ?? "—";
-    const ending = [...of("contract")].sort((a, b) => String(a.data.end).localeCompare(String(b.data.end)));
-    return (
-      <Frame title="Legal">
-        <div className="grid min-h-[560px] flex-1 gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto] gap-3 lg:grid-cols-2">
-            <Card title="Compliance by regulation" icon={ShieldCheck} extra={<Export name="compliance" rows={[["Regulation", "Total", "Done", "Due Soon", "Overdue"], ...regulations]} />}>
-              <MiniTable size={12} label="Compliance by regulation" head={["Regulation", "Total", "Done", "Due Soon", "Overdue"]} rows={regulations} />
-            </Card>
-            <Card title="Contracts by end date" icon={CalendarDays} extra={<Export name="contracts" rows={[["Contract", "Project", "Type", "End", "Status"], ...ending.map((c) => [c.data.title, nameOf(c.projectId), c.data.type, c.data.end, statusOf(c)])]} />}>
-              <MiniTable size={12} label="Contracts by end date" head={["Project", "Type", "Ends", "Status"]} rows={ending.map((c) => [nameOf(c.projectId), c.data.type, day(String(c.data.end)), statusOf(c)])} />
-            </Card>
-            <Card title="Unresolved disputes" icon={Gavel} className="lg:col-span-2">
-              <MiniTable size={2} label="Unresolved disputes" head={["Matter", "Project", "Amount", "Next Step"]} rows={of("dispute").filter((d) => d.data.status !== "Resolved").map((d) => [d.data.title, nameOf(d.projectId), rupees(Number(d.data.amount)), day(String(d.data.next))])} />
-            </Card>
-          </div>
-          <AiPanel scope="legal" data={data} reload={reload} />
-        </div>
-      </Frame>
-    );
-  }
+  if (tab === "Reports")
+    return <Reports section="Legal" data={{ ...data, projects }} aside={<AiPanel scope="legal" data={data} reload={reload} />} />;
+
+  if (tab === "Drafting" && projects[0])
+    return <Drafting key={projects[0].id} project={projects[0]} data={data} reload={reload} />;
 
   const share = (n: number) => `(${rows.length ? Math.round((n / rows.length) * 100) : 0}%)`;
   const by = (status: string) => rows.filter((r) => r.status === status).length;

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Board, CELL, StatusPill, TwoLine, type BoardProps, type Column } from "@/components/board/Board";
 import { costOf, day, rupees, statusOf } from "@/lib/figures";
@@ -11,9 +11,10 @@ import { send } from "./useWorkspace";
 
 const ICON = "cursor-pointer rounded-lg p-1.5 hover:bg-[#eef3fe]";
 
-export function RowButtons({ name, onEdit, onDelete }: { name: string; onEdit: () => void; onDelete?: () => void }) {
+export function RowButtons({ name, onEdit, onDelete, onView }: { name: string; onView?: () => void; onEdit: () => void; onDelete?: () => void }) {
   return (
     <span className="inline-flex gap-1">
+      {onView && <button type="button" aria-label={`View ${name}`} title="View" onClick={onView} className={ICON}><Eye size={17} aria-hidden /></button>}
       <button type="button" aria-label={`Edit ${name}`} title="Edit" onClick={onEdit} className={ICON}><Pencil size={17} aria-hidden /></button>
       {onDelete && <button type="button" aria-label={`Delete ${name}`} title="Delete" onClick={onDelete} className={`${ICON} text-[#c00d1e]`}><Trash2 size={17} aria-hidden /></button>}
     </span>
@@ -23,7 +24,9 @@ export function RowButtons({ name, onEdit, onDelete }: { name: string; onEdit: (
 type Row = { id: number; status: string; entry: Entry };
 
 /** The table of one kind of record, with its add, edit and delete. */
-export function RecordsBoard({ kind, data, reload, ...board }: {
+export function RecordsBoard({ kind, data, reload, onView, ...board }: {
+  /** Opens a row's own view when it is clicked. */
+  onView?: (entry: Entry) => void;
   kind: keyof typeof KINDS;
   data: Workspace;
   reload: () => void;
@@ -68,6 +71,7 @@ export function RecordsBoard({ kind, data, reload, ...board }: {
     <>
       <Board
         {...board}
+        onRow={onView && ((r) => onView(r.entry))}
         rows={rows}
         text={(r) => `${Object.values(r.entry.data).join(" ")} ${project(r.entry)?.name} ${project(r.entry)?.client}`}
         tabs={["All", ...board.tabs]}
@@ -83,6 +87,7 @@ export function RecordsBoard({ kind, data, reload, ...board }: {
         rowActions={(r) => (
           <RowButtons
             name={name(r.entry)}
+            onView={onView && (() => onView(r.entry))}
             onEdit={() => open(r.entry)}
             onDelete={async () => {
               if (!window.confirm(`Delete "${name(r.entry)}"? This cannot be undone.`)) return;

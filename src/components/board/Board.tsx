@@ -148,6 +148,8 @@ export type BoardProps<Row> = {
   rows?: readonly Row[];
   /** Makes each row a link. */
   href?: (row: Row) => string;
+  /** Makes a row clickable without being a link. */
+  onRow?: (row: Row) => void;
   /** Text the search box looks through. */
   text: (row: Row) => string;
   tabs: readonly string[];
@@ -227,7 +229,7 @@ export function Board<Row extends { id: number; status: string }>(p: BoardProps<
           </thead>
           <tbody>
             {shown.map((row, i) => (
-              <tr key={row.id} onClick={p.href && (() => router.push(p.href!(row)))} className={`border-t border-[#e4e9f8] hover:bg-[#f8faff] ${p.href ? "cursor-pointer" : ""}`}>
+              <tr key={row.id} onClick={p.href ? () => router.push(p.href!(row)) : p.onRow && (() => p.onRow!(row))} className={`border-t border-[#e4e9f8] hover:bg-[#f8faff] ${p.href || p.onRow ? "cursor-pointer" : ""}`}>
                 <td className={`${CELL} text-center font-bold`}>
                   {p.href ? <Link href={p.href(row)} prefetch onClick={(e) => e.stopPropagation()} aria-label={`Open row ${first + i + 1}`}>{first + i + 1}</Link> : first + i + 1}
                 </td>

@@ -1,7 +1,7 @@
 import { finances, forecast, legal, statusOf, costOf, today } from "@/lib/figures";
 import { fail } from "@/lib/server/api";
 import { query } from "@/lib/server/db";
-import { env } from "@/lib/server/env";
+import { chat } from "@/lib/server/openai";
 import { allow } from "@/lib/server/redis";
 import { audit, signedIn, workspace } from "@/lib/server/workspace";
 import type { Workspace } from "@/types/workspace";
@@ -48,25 +48,11 @@ export async function POST(request: Request) {
     if (data.settings["Data & Privacy"]?.training === false) return fail("AI reports are turned off in Settings → Data & Privacy.", 403);
     if (!(await allow(`ai:${user.id}`, 20, 60 * 60))) return fail("AI limit reached (20 an hour). Try again later.", 429);
 
-    const response = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { authorization: `Bearer ${env("OPENAI_API_KEY")}`, "content-type": "application/json" },
-      body: JSON.stringify({
-        model: process.env.OPENAI_MODEL || "gpt-5.4-mini",
-        max_completion_tokens: 2000,
-        messages: [
-          { role: "system", content: "You advise an Indian software services firm. Use only the facts given and never invent numbers. Write plain text, no markdown symbols: short headings on their own line and lines starting with •. Amounts in ₹ lakh or crore. At most 250 words." },
-          { role: "user", content: `${question ? `Answer this question: ${question}` : `Write ${SCOPES[scope]}.`}\n\nFacts:\n${JSON.stringify(await facts(scope, data))}` },
-        ],
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
-    if (!response.ok) {
-      console.error("[ai]", response.status, await response.text());
-      return fail("The AI service did not answer. Please try again.", 502);
-    }
-    const text = ((await response.json()) as { choices?: { message?: { content?: string } }[] }).choices?.[0]?.message?.content?.trim();
-    if (!text) return fail("The AI service returned an empty answer. Please try again.", 502);
+    const text = await chat(
+      "You advise an Indian software services firm. Use only the facts given and never invent numbers. Write plain text, no markdown symbols: short headings on their own line and lines starting with •. Amounts in ₹ lakh or crore. At most 250 words.",
+      `${question ? `Answer this question: ${question}` : `Write ${SCOPES[scope]}.`}\n\nFacts:\n${JSON.stringify(await facts(scope, data))}`,
+    );
+    if (!text) return fail("The AI service did not answer. Please try again.", 502);
 
     const title = question || `${scope[0].toUpperCase()}${scope.slice(1)} review`;
     await query("INSERT INTO records (kind, data) VALUES ('report', $1)", [{ title, scope, body: text, actor: user.name, at: new Date().toISOString() }]);

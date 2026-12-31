@@ -1,25 +1,28 @@
 "use client";
 
 import {
-  Building2, CalendarDays, ChartColumn, ChartSpline, CircleAlert, ClipboardList, Cloud, Coins, FilePen, FileText,
+  Building2, Calculator, CalendarDays, ChartColumn, ChartSpline, CircleAlert, ClipboardList, Cloud, Coins, FilePen, FileText,
   IndianRupee, Newspaper, Plane, Target, Timer, TrendingUp, UsersRound, Wallet,
 } from "lucide-react";
 import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Frame } from "@/components/analysis/Frame";
 import { Board, CELL, Picker, Stats, ProjectName, StatusPill, type Stat } from "@/components/board/Board";
+import { Reports } from "@/components/reports/Reports";
 import { RecordDialog, type Editing } from "@/components/workspace/RecordDialog";
-import { AiPanel, Card, Export, MiniTable } from "@/components/workspace/Panels";
+import { AiPanel, Card, MiniTable } from "@/components/workspace/Panels";
 import { RecordsBoard, RowButtons } from "@/components/workspace/RecordsBoard";
 import { send, useWorkspace } from "@/components/workspace/useWorkspace";
 import { Waiting } from "@/components/workspace/Waiting";
 import { costOf, finances, forecast, rupees, short, statusOf, sum } from "@/lib/figures";
 import { EDIT_PROJECT, KINDS } from "@/lib/records";
+import { BudgetCalculator } from "./BudgetCalculator";
+import { Statement } from "./Statements";
 import type { Entry } from "@/types/workspace";
 
 /** The sections inside one project. */
 export const FINANCE_TABS = [
-  ["Invoices", FileText], ["Expenses", ClipboardList],
+  ["Budget Calculator", Calculator], ["Invoices", FileText], ["Expenses", ClipboardList],
   ["Resource Cost", UsersRound], ["Forecast", ChartSpline], ["Reports", Newspaper],
 ] as const;
 
@@ -45,6 +48,7 @@ export function Finance({ tab }: { tab?: string }) {
   const [year, setYear] = useState("TY 2026-27");
   const [client, setClient] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [viewed, setViewed] = useState(0);
   if (!data) return <Waiting title="Finance" error={error} />;
 
   const projects = data.projects.filter((p) => !client || p.client === client);
@@ -57,12 +61,15 @@ export function Finance({ tab }: { tab?: string }) {
   const picker = <Picker icon={Building2} label="Client" all="All Clients" options={data.projects.map((p) => p.client)} value={client} onChange={setClient} />;
   const shared = { title: "Finance" as const, data, reload, client, filters: tab ? undefined : picker };
   const stats = (list: Stat[]) => <Stats stats={list} />;
+  const open = data.records.find((r) => r.id === viewed);
+  const statement = open && <Statement entry={open} project={data.projects.find((p) => p.id === open.projectId)} onClose={() => setViewed(0)} />;
 
   if (tab === "Invoices") {
     const invoices = of("invoice");
     const where = (status: string) => invoices.filter((i) => statusOf(i) === status);
     return (
-      <RecordsBoard {...shared} kind="invoice" subtitle="Raise invoices and follow what is still to be collected." searchHint="Search invoices..." noun="invoices" action="New Invoice" tabs={["Draft", "Sent", "Overdue", "Paid"]}
+      <>
+      <RecordsBoard {...shared} kind="invoice" onView={(e) => setViewed(e.id)} subtitle="Raise invoices and follow what is still to be collected." searchHint="Search invoices..." noun="invoices" action="New Invoice" tabs={["Draft", "Sent", "Overdue", "Paid"]}
         between={stats([
           [FileText, short(total(invoices.filter((i) => i.data.status !== "Draft"))), "Invoiced", `${invoices.length} invoices`, ...BLUE],
           [Coins, short(total(where("Paid"))), "Collected", "", ...GREEN],
@@ -70,6 +77,8 @@ export function Finance({ tab }: { tab?: string }) {
           [CircleAlert, short(total(where("Overdue"))), "Overdue", `${where("Overdue").length} to chase`, ...RED],
           [FilePen, short(total(where("Draft"))), "In Draft", "", ...VIOLET],
         ])} />
+        {statement}
+      </>
     );
   }
 
@@ -77,7 +86,8 @@ export function Finance({ tab }: { tab?: string }) {
     const expenses = of("expense");
     const category = (name: string) => total(expenses.filter((e) => e.data.category === name));
     return (
-      <RecordsBoard {...shared} kind="expense" subtitle="Non-people costs booked against each project." searchHint="Search expenses or vendors..." noun="expenses" action="New Expense" tabs={["Pending", "Approved", "Paid"]}
+      <>
+      <RecordsBoard {...shared} kind="expense" onView={(e) => setViewed(e.id)} subtitle="Non-people costs booked against each project." searchHint="Search expenses or vendors..." noun="expenses" action="New Expense" tabs={["Pending", "Approved", "Paid"]}
         between={stats([
           [Wallet, short(total(expenses)), "Total Expenses", "", ...BLUE],
           [Cloud, short(category("Cloud")), "Cloud & Models", "", ...VIOLET],
@@ -85,6 +95,8 @@ export function Finance({ tab }: { tab?: string }) {
           [Plane, short(category("Travel")), "Travel", "", ...AMBER],
           [CircleAlert, short(total(expenses.filter((e) => e.data.status === "Pending"))), "Waiting Approval", "", ...RED],
         ])} />
+        {statement}
+      </>
     );
   }
 
@@ -142,38 +154,11 @@ export function Finance({ tab }: { tab?: string }) {
     );
   }
 
-  if (tab === "Reports") {
-    const invoices = of("invoice");
-    const costs = [...of("expense"), ...of("resource").filter((r) => r.data.status === "Logged")];
-    const categories = [...new Set(costs.map((c) => String(c.data.category ?? "People")))]
-      .map((name) => [name, total(costs.filter((c) => String(c.data.category ?? "People") === name))] as const)
-      .sort((a, b) => b[1] - a[1]);
-    const receivables = rows.map((p) => {
-      const open = invoices.filter((i) => i.projectId === p.id && ["Sent", "Overdue"].includes(statusOf(i)));
-      return { client: p.client, due: total(open), late: total(open.filter((i) => statusOf(i) === "Overdue")) };
-    }).filter((r) => r.due).sort((a, b) => b.due - a.due);
-    return (
-      <Frame title="Finance">
-        <div className="grid min-h-[560px] flex-1 gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-          <div className="flex min-h-0 flex-col gap-3">
-            <Card title="Project profitability" icon={ChartColumn} className="shrink-0"
-              extra={<Export name="project-profitability" rows={[["Code", "Project", "Client", "Value", "Billed", "Cost", "Margin", "Margin %"], ...rows.map((r) => [r.code, r.name, r.client, r.value, r.billed, r.cost, r.margin, r.percent.toFixed(1)])]} />}>
-              <MiniTable size={10} label="Project profitability" head={["Project", "Value", "Billed", "Cost", "Margin", "Margin %"]} rows={rows.map((r) => [r.name, short(r.value), short(r.billed), short(r.cost), short(r.margin), `${r.percent.toFixed(1)}%`])} />
-            </Card>
-            <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-2">
-              <Card title="Receivables" icon={Coins} extra={<Export name="receivables" rows={[["Client", "Outstanding", "Overdue"], ...receivables.map((r) => [r.client, r.due, r.late])]} />}>
-                <MiniTable size={5} label="Receivables" head={["Client", "Outstanding", "Overdue"]} rows={receivables.map((r) => [r.client, short(r.due), r.late ? short(r.late) : "—"])} />
-              </Card>
-              <Card title="Cost by category" icon={Wallet} extra={<Export name="cost-by-category" rows={[["Category", "Cost"], ...categories]} />}>
-                <MiniTable size={5} label="Cost by category" head={["Category", "Cost", "Share"]} rows={categories.map(([name, amount]) => [name, short(amount), share(amount, cost).slice(1, -1)])} />
-              </Card>
-            </div>
-          </div>
-          <AiPanel scope="finance" data={data} reload={reload} />
-        </div>
-      </Frame>
-    );
-  }
+  if (tab === "Reports")
+    return <Reports section="Finance" data={{ ...data, projects }} aside={<AiPanel scope="finance" data={data} reload={reload} />} />;
+
+  if (tab === "Budget Calculator" && projects[0])
+    return <BudgetCalculator key={projects[0].id} project={projects[0]} data={data} reload={reload} />;
 
   return (
     <>
