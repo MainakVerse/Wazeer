@@ -14,7 +14,9 @@
     "lucide-react": "^1.97.0",
     "motion": "^15.0.4",
     "next": "16.5.3",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
+    "pptxgenjs": "^4.0.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "^3.11.3"

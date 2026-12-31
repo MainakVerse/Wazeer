@@ -18,3 +18,19 @@ function pool() {
 export async function query<T extends QueryResultRow>(text: string, values: unknown[]) {
   return (await pool().query<T>(text, values)).rows;
 }
+
+/** Runs the queries of `work` together: all of them take effect, or none. */
+export async function transaction<R>(work: (run: typeof query) => Promise<R>) {
+  const client = await pool().connect();
+  try {
+    await client.query("BEGIN");
+    const result = await work(async (text, values) => (await client.query(text, values)).rows);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}

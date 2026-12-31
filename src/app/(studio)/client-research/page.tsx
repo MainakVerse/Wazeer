@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { cacheLife } from "next/cache";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ClientResearch } from "@/components/clients/ClientResearch";
@@ -12,15 +11,8 @@ export const metadata: Metadata = {
   title: `Client Research | ${siteConfig.name}`,
 };
 
-/**
- * Cached in this browser only, never on the server, so that the page is prefetched and opens at
- * once. Five minutes is the shortest life Next includes in that prefetch; a change to the clients
- * can take that long to show without a reload.
- */
+/** Not cached: what is added or changed shows at once. */
 async function getClients() {
-  "use cache: private";
-  cacheLife({ stale: 300 });
-
   // Checked here too: the layout is not re-rendered when moving between studio pages.
   if (!(await sessionUser())) return null;
   return query<Client>(

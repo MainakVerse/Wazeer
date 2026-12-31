@@ -1,29 +1,28 @@
 "use client";
 
 import {
-  ChartNoAxesColumn, ChevronsLeft, ChevronsRight, CodeXml, Database, Gauge, House,
-  Infinity as InfinityIcon, Layers, LogOut, MessageSquareMore, Scale, Search, Settings, ShieldCheck, Target,
+  ChartNoAxesColumn, ChevronsLeft, ChevronsRight, CodeXml, Gauge, House,
+  Infinity as InfinityIcon, Landmark, Layers, LogOut, MessageSquareMore, Scale, Search, Settings, ShieldCheck, Target,
 } from "lucide-react";
 import Link from "next/link";
 import { useId } from "react";
 import { Box, Ic, Mark, T } from "@/components/hero/primitives";
 import type { User } from "@/types/user";
 
-/* Pages that do not exist yet point at the dashboard. */
 const NAV = [
   ["Dashboard", House, "/dashboard"],
   ["AI Chatbot", MessageSquareMore, "/ai-chatbot"],
   ["Client Research", Search, "/client-research"],
-  ["Intake", ChartNoAxesColumn, "/dashboard"],
-  ["Discovery", Target, "/dashboard"],
-  ["Project Management", Layers, "/dashboard"],
-  ["Code Analysis", CodeXml, "/dashboard"],
-  ["Security Analysis", ShieldCheck, "/dashboard"],
-  ["Performance Analysis", Gauge, "/dashboard"],
-  ["DevOps", InfinityIcon, "/dashboard"],
-  ["Finance", Database, "/dashboard"],
-  ["Legal", Scale, "/dashboard"],
-  ["Settings", Settings, "/dashboard"],
+  ["Intake", ChartNoAxesColumn, "/intake"],
+  ["Discovery", Target, "/discovery"],
+  ["Project Management", Layers, "/project-management"],
+  ["Code Analysis", CodeXml, "/code-analysis"],
+  ["Security Analysis", ShieldCheck, "/security-analysis"],
+  ["Performance Analysis", Gauge, "/performance-analysis"],
+  ["DevOps", InfinityIcon, "/devops"],
+  ["Finance", Landmark, "/finance"],
+  ["Legal", Scale, "/legal"],
+  ["Settings", Settings, "/settings"],
 ] as const;
 
 /** Measurements of the sidebar, in design pixels (941 tall). */
@@ -132,6 +131,7 @@ export function Sidebar({ g, active, user, height, collapsed, onToggle }: {
           <button type="button" onClick={logOut} aria-label="Log out" title="Log out" className="absolute cursor-pointer rounded-lg p-1.5 text-white hover:bg-white/20" style={{ left: g.width - 50, top: u.y + 6 + extra }}>
             <LogOut size={20} />
           </button>
+
         </>
       )}
     </aside>

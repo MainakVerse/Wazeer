@@ -15,3 +15,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Studio UI convention
+
+Every studio page must look the same: no page-specific sizes or fonts.
+
+- Frame: `Frame` from `src/components/analysis/Frame.tsx` (shared `Header` and sidebar).
+- Toolbar: `Intro` (description, search, main action) with `Chip` filters. Tables end with `Pager`.
+- List pages: use `Board` from `src/components/board/Board.tsx` and its cell components.
+- Do not draw pages in mockup pixels or stretch text to mockup widths.

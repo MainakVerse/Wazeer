@@ -1,5 +1,6 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import type { User } from "@/types/user";
 import { redis } from "./redis";
@@ -33,5 +34,8 @@ export async function createSession(user: User) {
 
 export async function sessionUser() {
   const token = (await cookies()).get(COOKIE)?.value;
-  return token ? await redis().get<User>(key(token)) : null;
+  if (!token) return null;
+  // Redis, and the Postgres reads that follow, use the clock: none of it may run during a prerender.
+  await io();
+  return redis().get<User>(key(token));
 }
